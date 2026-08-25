@@ -58,8 +58,8 @@ const { developmentChains, networkConfig } = require("../../helper-hardhat-confi
               it("returns false if people not sent any Eth", async function() {
                 await network.provider.send("evm_increaseTime", [interval.toNumber() + 1])
                 await network.provider.send("evm_mine", [])
-                const {upKeepNeeded} = await raffle.callStatic.checkUpkeep([])
-                assert(!upKeepNeeded)
+                const { upkeepNeeded } = await raffle.callStatic.checkUpkeep([])
+                assert(!upkeepNeeded)
               })
               it("returns false if raffle isn't open", async function() {
                 await raffle.enterRaffle({ value: raffleEntranceFee })
@@ -91,7 +91,7 @@ const { developmentChains, networkConfig } = require("../../helper-hardhat-confi
                 await raffle.enterRaffle({ value: raffleEntranceFee })
                 await network.provider.send("evm_increaseTime", [interval.toNumber() + 1])
                 await network.provider.request({ method: "evm_mine", params: [] })
-                const tx = await raffle.performUpkeep
+                const tx = await raffle.performUpkeep("0x")
                 assert(tx)
               })
               it("reverts when checkup is false", async function() {
@@ -135,6 +135,7 @@ const { developmentChains, networkConfig } = require("../../helper-hardhat-confi
                     await raffle.enterRaffle({ value: raffleEntranceFee })
                 }
                 const startingTimeStamp = await raffle.getLastTimeStamp()
+                const startingBalance = await accounts[2].getBalance()
 
                 // This will be more important for our staging tests...
                 await new Promise(async function (resolve, reject) {
@@ -171,7 +172,6 @@ const { developmentChains, networkConfig } = require("../../helper-hardhat-confi
 
                     const tx = await raffle.performUpkeep("0x")
                     const txReceipt = await tx.wait(1)
-                    const startingBalance = await accounts[2].getBalance()
                     await vrfCoordinatorV2Mock.fulfillRandomWords(txReceipt.events[1].args.requestId, raffle.address)
                 })
             })

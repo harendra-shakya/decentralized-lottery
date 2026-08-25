@@ -1,34 +1,27 @@
 const networkConfig = {
-    default: {
-        name: "hardhat",
-        keepersUpdateInterval: "30",
-    },
+    default: { name: "hardhat", keepersUpdateInterval: "30" },
     31337: {
         name: "localhost",
-        subscriptionId: "5844",
-        gasLane: "0xd89b2bf150e3b9e13446986e571fb9cab24b13cea0a43ea20a6049a85cc807cc", // 30 gwei
+        subscriptionId: process.env.VRF_SUBSCRIPTION_ID || "5844",
+        gasLane: process.env.VRF_GAS_LANE || "0xd89b2bf150e3b9e13446986e571fb9cab24b13cea0a43ea20a6049a85cc807cc",
         keepersUpdateInterval: "30",
-        raffleEntranceFee: "100000000000000000", // 0.1 ETH
-        callbackGasLimit: "500000", // 500,000 gas
+        raffleEntranceFee: "100000000000000000",
+        callbackGasLimit: "500000",
     },
-    4: {
-        name: "rinkeby",
-        subscriptionId: "5844",
-        gasLane: "0xd89b2bf150e3b9e13446986e571fb9cab24b13cea0a43ea20a6049a85cc807cc", // 30 gwei
+    11155111: {
+        name: "sepolia",
+        subscriptionId: process.env.VRF_SUBSCRIPTION_ID || "",
+        gasLane: process.env.VRF_GAS_LANE || "",
         keepersUpdateInterval: "30",
-        raffleEntranceFee: "100000000000000000", // 0.1 ETH
-        callbackGasLimit: "500000", // 500,000 gas
-        vrfCoordinatorV2: "0x6168499c0cFfCaCD319c818142124B7A15E857ab",
+        raffleEntranceFee: process.env.RAFFLE_ENTRANCE_FEE || "100000000000000000",
+        callbackGasLimit: process.env.VRF_CALLBACK_GAS_LIMIT || "500000",
+        vrfCoordinatorV2: process.env.VRF_COORDINATOR_V2 || "",
     },
-    1: {
-        name: "mainnet",
-        keepersUpdateInterval: "30",
-    },
+    1: { name: "mainnet", keepersUpdateInterval: "30" },
 }
 
 const developmentChains = ["hardhat", "localhost"]
 const VERIFICATION_BLOCK_CONFIRMATIONS = 2
-
 
 module.exports = {
     networkConfig,

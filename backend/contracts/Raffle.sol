@@ -5,19 +5,20 @@ pragma solidity ^0.8.7;
 import "@chainlink/contracts/src/v0.8/interfaces/VRFCoordinatorV2Interface.sol";
 import "@chainlink/contracts/src/v0.8/VRFConsumerBaseV2.sol";
 import "@chainlink/contracts/src/v0.8/interfaces/KeeperCompatibleInterface.sol";
-import "hardhat/console.sol";
+import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 
 error Raffle__UpkeepNotNeeded(uint256 currentBalance, uint256 numPlayers, uint256 raffleState);
 error Raffle__TransferFailed();
 error Raffle__SendMoreToEnterRaffle();
 error Raffle__RaffleNotOpen();
+error Raffle__NoWinnings();
 
 /**@title A sample Raffle Contract
  * @author Harendra Shakya
  * @notice This contract is for creating a sample raffle contract
  * @dev This implements the Chainlink VRF Version 2
  */
-contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface {
+contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface, ReentrancyGuard {
     /* Type declarations */
     enum RaffleState {
         OPEN,
@@ -37,6 +38,8 @@ contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface {
     uint256 private s_lastTimeStamp;
     address private s_recentWinner;
     uint256 private i_entranceFee;
+    uint256 private s_reservedWinnings;
+    mapping(address => uint256) private s_pendingWinnings;
     address payable[] private s_players;
     RaffleState private s_raffleState;
 
@@ -44,6 +47,7 @@ contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface {
     event RequestedRaffleWinner(uint256 indexed requestId);
     event RaffleEnter(address indexed player);
     event WinnerPicked(address indexed player);
+    event WinningsQueued(address indexed player, uint256 amount);
 
     /* Functions */
     constructor(
@@ -67,7 +71,7 @@ contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface {
     function enterRaffle() public payable {
         // require(msg.value >= i_entranceFee, "Not enough value sent");
         // require(s_raffleState == RaffleState.OPEN, "Raffle is not open");
-        if (msg.value < i_entranceFee) {
+        if (msg.value != i_entranceFee) {
             revert Raffle__SendMoreToEnterRaffle();
         }
         if (s_raffleState != RaffleState.OPEN) {
@@ -100,7 +104,7 @@ contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface {
         bool isOpen = RaffleState.OPEN == s_raffleState;
         bool timePassed = ((block.timestamp - s_lastTimeStamp) > i_interval);
         bool hasPlayers = s_players.length > 0;
-        bool hasBalance = address(this).balance > 0;
+        bool hasBalance = address(this).balance > s_reservedWinnings;
         upkeepNeeded = (timePassed && isOpen && hasBalance && hasPlayers);
         return (upkeepNeeded, "0x0");
     }
@@ -146,12 +150,28 @@ contract Raffle is VRFConsumerBaseV2, KeeperCompatibleInterface {
         s_players = new address payable[](0);
         s_raffleState = RaffleState.OPEN;
         s_lastTimeStamp = block.timestamp;
-        (bool success, ) = recentWinner.call{value: address(this).balance}("");
-        // require(success, "Transfer failed");
+
+        uint256 prize = address(this).balance - s_reservedWinnings;
+        (bool success, ) = recentWinner.call{value: prize}("");
         if (!success) {
-            revert Raffle__TransferFailed();
+            s_pendingWinnings[recentWinner] += prize;
+            s_reservedWinnings += prize;
+            emit WinningsQueued(recentWinner, prize);
         }
         emit WinnerPicked(recentWinner);
+    }
+
+    function claimWinnings() external nonReentrant {
+        uint256 amount = s_pendingWinnings[msg.sender];
+        if (amount == 0) revert Raffle__NoWinnings();
+        s_pendingWinnings[msg.sender] = 0;
+        s_reservedWinnings -= amount;
+        (bool success, ) = payable(msg.sender).call{value: amount}("");
+        if (!success) {
+            s_pendingWinnings[msg.sender] = amount;
+            s_reservedWinnings += amount;
+            revert Raffle__TransferFailed();
+        }
     }
 
     /** Getter Functions */
