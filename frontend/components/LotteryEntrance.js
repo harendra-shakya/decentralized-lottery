@@ -8,9 +8,8 @@ import { useNotification } from "web3uikit"
 export default function LotteryEntrance() {
     const { Moralis, isWeb3Enabled, chainId: chainIdHex } = useMoralis()
     const chainId = parseInt(chainIdHex)
-    console.log('chainid', chainId)
 
-    const raffleAddress = chainId in contractAddresses ? contractAddresses[chainId][0] : null
+    const raffleAddress = contractAddresses[chainId]?.[0] || null
     const [entranceFee, setEntranceFee] = useState("0")
     const [numberOfPlayers, setNumPlayers] = useState("0")
     const [recentWinner, setRecentWinner] = useState("0")
@@ -76,7 +75,7 @@ export default function LotteryEntrance() {
     const handleNotification = function () {
         dispatch({
             type: "info",
-            message: "Tansactoin Complete!",
+            message: "Transaction complete.",
             title: "Tx Notification",
             position: "topR",
             icon: "bell",
@@ -95,7 +94,7 @@ export default function LotteryEntrance() {
                                 // onComplete:
                                 // onError:
                                 onSuccess: handleSuccess,
-                                onError: (error) => console.log(error),
+                                onError: (error) => dispatch({ type: "error", title: "Transaction failed", message: error?.message || "Try again." }),
                             })
                         }
                         disabled={isLoading || isFetching}
@@ -111,7 +110,7 @@ export default function LotteryEntrance() {
                     <div>The most previous winner was: {recentWinner}</div>
                 </>
             ) : (
-                <div>Please connect to a supported chain </div>
+                <div>Deploy the raffle to this supported chain before entering.</div>
             )}
         </div>
     )
